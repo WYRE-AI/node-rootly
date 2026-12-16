@@ -83,4 +83,17 @@ describe('insertReleaseNotes', () => {
     expect(result.indexOf('# Changelog')).toBeLessThan(result.indexOf(notes));
     expect(result.indexOf(notes)).toBeLessThan(result.indexOf('# 1.0.0 (2026-01-01)'));
   });
+
+  it('recognizes the linked first-release heading shape ("# [X.Y.Z](...)", no two-hash prefix) as a real entry', () => {
+    const existing =
+      '# Changelog\n\n' +
+      'All notable changes to this project will be documented here.\n\n' +
+      '# [1.0.0](https://github.com/WYRE-AI/node-rootly/compare/v0.0.1...v1.0.0) (2026-01-01)\n\n' +
+      '* initial release';
+    const notes = '## [1.1.0](https://github.com/WYRE-AI/node-rootly/compare/v1.0.0...v1.1.0) (2026-02-01)\n\n* second release';
+    const result = insertReleaseNotes(notes, existing);
+
+    expect(result.indexOf('# Changelog')).toBeLessThan(result.indexOf(notes));
+    expect(result.indexOf(notes)).toBeLessThan(result.indexOf('# [1.0.0](https://github.com/WYRE-AI/node-rootly/compare/v0.0.1...v1.0.0)'));
+  });
 });

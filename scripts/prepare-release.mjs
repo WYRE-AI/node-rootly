@@ -25,7 +25,7 @@
 // Unreleased scaffold and keep new notes below it instead of prepending at
 // column zero every release.
 import semanticRelease from "semantic-release";
-import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { readFileSync, writeFileSync, appendFileSync, realpathSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -35,9 +35,11 @@ export function insertReleaseNotes(notes, existing) {
   }
   // A real release heading always looks like "## [X.Y.Z](...)" (every
   // release after the first) or "# X.Y.Z (date)" (the bare first release,
-  // no link). Anything before the first such heading is header scaffold
-  // (title, preamble, an optional "## [Unreleased]" marker) that must stay
-  // above new notes rather than being pushed below them.
+  // no link). The first release may instead use the linked shape,
+  // "# [X.Y.Z](...)", which semantic-release-changelog also recognizes.
+  // Anything before the first such heading is header scaffold (title,
+  // preamble, an optional "## [Unreleased]" marker) that must stay above
+  // new notes rather than being pushed below them.
   //
   // Must require a DIGIT right after "## [" -- a bare "/^## \[/" also
   // matches "## [Unreleased]" itself, which sits inside the scaffold, not
@@ -47,7 +49,7 @@ export function insertReleaseNotes(notes, existing) {
   // leaving it above (caught by a real test against this exact file, not
   // by re-reading the regex: case2's "Unreleased precedes new entry"
   // assertion failed with the unqualified version first written).
-  const headingRe = /^(## \[\d|# \d+\.\d+\.\d+ )/m;
+  const headingRe = /^(#{1,2} \[\d+\.\d+\.\d+|# \d+\.\d+\.\d+\b)/m;
   const match = headingRe.exec(existing);
   if (!match) {
     // No release heading anywhere -- header-only scaffold with no releases
@@ -99,13 +101,12 @@ async function main() {
   }
 }
 
-// Compare as filesystem paths, not as import.meta.url vs. a naively
-// file://-prefixed argv[1] -- import.meta.url is URL-encoded (a space
-// becomes %20, a # becomes %23), so a checkout path containing either
-// would make the naive string comparison fail silently and never invoke
-// main() at all. fileURLToPath decodes it back to a real path first.
-// (CodeRabbit catch, fleet-wide changelogTitle sweep -- caught on CI's own
-// checkout path shape being safe today, not on this ever having failed.)
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Compare normalized filesystem paths so direct execution still works when
+// the entry point is reached through a symlink. Without this normalization,
+// import.meta.url and process.argv[1] can refer to different path spellings.
+const scriptPath = realpathSync(fileURLToPath(import.meta.url));
+const entryPointPath = process.argv[1] ? realpathSync(process.argv[1]) : undefined;
+
+if (entryPointPath && scriptPath === entryPointPath) {
   await main();
 }
